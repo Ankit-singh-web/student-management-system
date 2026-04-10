@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+    <title>Student Management System</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+```
+<style>
+    body {
+        font-family: Arial;
+        background: linear-gradient(135deg, #0f172a, #1e3a8a);
+        color: white;
+    }
+
+    .navbar {
+        display: flex;
+        justify-content: space-between;
+        padding: 15px;
+        background: rgba(255,255,255,0.1);
+    }
+
+    .box {
+        width: 320px;
+        margin: 100px auto;
+        padding: 20px;
+        background: rgba(255,255,255,0.1);
+        border-radius: 15px;
+        text-align: center;
+    }
+
+    input, select {
+        width: 90%;
+        padding: 10px;
+        margin: 5px;
+        border-radius: 5px;
+        border: none;
+    }
+
+    button {
+        padding: 8px 12px;
+        margin: 5px;
+        border-radius: 5px;
+        border: none;
+        background: #38bdf8;
+        cursor: pointer;
+    }
+
+    .container { width: 90%; margin: auto; }
+
+    .card {
+        background: rgba(255,255,255,0.1);
+        padding: 20px;
+        border-radius: 15px;
+        margin: 20px 0;
+    }
+
+    table {
+        width: 100%;
+        background: white;
+        color: black;
+        border-collapse: collapse;
+    }
+
+    th, td {
+        padding: 10px;
+        border: 1px solid black;
+    }
+
+    #mainApp { display: none; }
+    #registerBox { display: none; }
+</style>
+```
+
+</head>
+
+<body>
+
+<!-- LOGIN -->
+
+<div id="loginBox" class="box">
+    <h2>Login</h2>
+    <input id="loginUser" placeholder="Username">
+    <input id="loginPass" type="password" placeholder="Password">
+    <button onclick="login()">Login</button><br>
+    <button onclick="showRegister()">Register</button>
+</div>
+
+<!-- REGISTER -->
+
+<div id="registerBox" class="box">
+    <h2>Register</h2>
+    <input id="regUser" placeholder="Username">
+    <input id="regPass" type="password" placeholder="Password">
+    <input id="regMobile" placeholder="Mobile">
+    <button onclick="register()">Register</button><br>
+    <button onclick="showLogin()">Back</button>
+</div>
+
+<!-- MAIN -->
+
+<div id="mainApp">
+
+<div class="navbar">
+    <h2>Dashboard</h2>
+    <div>
+        <span id="userDisplay"></span>
+        <button onclick="logout()">Logout</button>
+    </div>
+</div>
+
+<div class="container">
+
+<div class="card">
+<h3>Add Student</h3>
+<input id="nameInput" placeholder="Name">
+<input id="rollInput" placeholder="Roll">
+<input id="courseInput" placeholder="Course">
+<input id="marksInput" type="number" placeholder="Marks">
+<select id="attendanceInput">
+<option>Present</option>
+<option>Absent</option>
+</select>
+<button onclick="addStudent()">Save</button>
+</div>
+
+<div class="card">
+<h3>Graph Dashboard 📊</h3>
+<canvas id="chart"></canvas>
+</div>
+
+<div class="card">
+<h3>Records</h3>
+<input id="searchInput" placeholder="Search..." onkeyup="searchStudent()">
+<table id="studentTable"></table>
+</div>
+
+</div>
+</div>
+
+<script>
+let students=[];
+let users=JSON.parse(localStorage.getItem("users"))||[];
+let currentUser="";
+let editIndex=-1;
+let chart;
+
+// SWITCH
+function showRegister(){loginBox.style.display="none";registerBox.style.display="block";}
+function showLogin(){registerBox.style.display="none";loginBox.style.display="block";}
+
+// REGISTER
+function register(){
+let u=regUser.value,p=regPass.value,m=regMobile.value;
+if(!u||!p||!m){alert("Fill all");return;}
+if(!/^[0-9]{10}$/.test(m)){alert("Invalid mobile");return;}
+if(users.find(x=>x.user===u)){alert("Exists");return;}
+users.push({user:u,pass:p,mobile:m});
+localStorage.setItem("users",JSON.stringify(users));
+alert("Done");showLogin();
+}
+
+// LOGIN
+function login(){
+let u=loginUser.value,p=loginPass.value;
+let v=users.find(x=>x.user===u&&x.pass===p);
+if(v){
+currentUser=u;
+loginBox.style.display="none";
+mainApp.style.display="block";
+userDisplay.innerText=u;
+loadStudents();
+}else alert("Wrong");
+}
+
+// LOGOUT
+function logout(){
+mainApp.style.display="none";
+loginBox.style.display="block";
+}
+
+// DATA
+function loadStudents(){
+students=JSON.parse(localStorage.getItem("students_"+currentUser))||[];
+displayStudents();
+updateChart();
+}
+function saveStudents(){
+localStorage.setItem("students_"+currentUser,JSON.stringify(students));
+}
+
+// CRUD
+function addStudent(){
+let n=nameInput.value,r=rollInput.value,c=courseInput.value,m=marksInput.value,a=attendanceInput.value;
+if(!n||!r||!c){alert("Fill");return;}
+
+if(editIndex===-1)students.push({name:n,roll:r,course:c,marks:m,attendance:a});
+else{students[editIndex]={name:n,roll:r,course:c,marks:m,attendance:a};editIndex=-1;}
+
+saveStudents();
+displayStudents();
+updateChart();
+}
+
+// DISPLAY
+function displayStudents(list=students){
+studentTable.innerHTML="<tr><th>Name</th><th>Roll</th><th>Course</th><th>Marks</th><th>Attendance</th><th>Action</th></tr>";
+list.forEach((s,i)=>{
+studentTable.innerHTML+=`<tr>
+<td>${s.name}</td><td>${s.roll}</td><td>${s.course}</td>
+<td>${s.marks}</td><td>${s.attendance}</td>
+<td><button onclick="editStudent(${i})">Edit</button>
+<button onclick="deleteStudent(${i})">Delete</button></td></tr>`;
+});
+}
+
+// EDIT
+function editStudent(i){
+let s=students[i];
+nameInput.value=s.name;
+rollInput.value=s.roll;
+courseInput.value=s.course;
+marksInput.value=s.marks;
+attendanceInput.value=s.attendance;
+editIndex=i;
+}
+
+// DELETE
+function deleteStudent(i){
+students.splice(i,1);
+saveStudents();
+displayStudents();
+updateChart();
+}
+
+// SEARCH
+function searchStudent(){
+let v=searchInput.value.toLowerCase();
+displayStudents(students.filter(s=>s.name.toLowerCase().includes(v)||s.roll.toLowerCase().includes(v)));
+}
+
+// GRAPH
+function updateChart(){
+let names=students.map(s=>s.name);
+let marks=students.map(s=>s.marks);
+
+if(chart) chart.destroy();
+
+chart=new Chart(document.getElementById("chart"),{
+type:"bar",
+data:{
+labels:names,
+datasets:[{label:"Marks",data:marks}]
+}
+});
+}
+
+// DEFAULT ADMIN
+if(users.length===0){
+users.push({user:"admin",pass:"1234",mobile:"9999999999"});
+localStorage.setItem("users",JSON.stringify(users));
+}
+</script>
+
+</body>
+</html>
